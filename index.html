@@ -51,6 +51,23 @@
           <option value="Cancelled">Cancelled</option>
         </select>
 
+        <button type="button" class="icon-btn" id="themeToggleBtn" title="Toggle dark/light mode">
+          <svg id="themeIconSun" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" hidden>
+            <circle cx="12" cy="12" r="5"></circle>
+            <line x1="12" y1="1" x2="12" y2="3"></line>
+            <line x1="12" y1="21" x2="12" y2="23"></line>
+            <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+            <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+            <line x1="1" y1="12" x2="3" y2="12"></line>
+            <line x1="21" y1="12" x2="23" y2="12"></line>
+            <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+            <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+          </svg>
+          <svg id="themeIconMoon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+          </svg>
+        </button>
+
         <button type="button" class="icon-btn" id="exportBtn" title="Export all weeks (JSON)">
           <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
             <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
@@ -162,6 +179,43 @@
         <button type="button" class="secondary-btn" id="cancelWeekModalBtn">Cancel</button>
         <button type="button" class="primary-btn" id="confirmWeekModalBtn">Create 7 Days</button>
       </div>
+    </div>
+  </div>
+
+  <!-- Day Notes Modal (Markdown) -->
+  <div class="modal-backdrop" id="notesModal" hidden>
+    <div class="notes-card" role="dialog" aria-modal="true" aria-labelledby="notesGoalTitle">
+      <div class="notes-header">
+        <div class="notes-meta">
+          <span class="notes-date-badge" id="notesDateBadge"></span>
+          <span class="notes-emoji" id="notesEmoji"></span>
+        </div>
+        <button type="button" class="icon-btn" id="closeNotesBtn" title="Close">&times;</button>
+      </div>
+
+      <input
+        type="text"
+        id="notesGoalTitle"
+        class="notes-title-input"
+        placeholder="Goal title..."
+        aria-label="Goal title"
+      />
+
+      <div class="notes-mode-bar">
+        <div class="notes-tabs">
+          <button type="button" class="notes-tab active" id="notesWriteTab">Write</button>
+          <button type="button" class="notes-tab" id="notesPreviewTab">Preview</button>
+        </div>
+        <span class="notes-hint">Markdown supported: # Heading, **bold**, *italic*, - list, - [ ] task, `code`</span>
+      </div>
+
+      <textarea
+        id="notesTextarea"
+        class="notes-textarea"
+        placeholder="Write detailed notes for this day in Markdown..."
+      ></textarea>
+
+      <div id="notesPreview" class="notes-preview markdown-body" hidden></div>
     </div>
   </div>
 
