@@ -70,6 +70,10 @@
   --status-notstarted-text: #d4d4d2;
 }
 
+[hidden] {
+  display: none !important;
+}
+
 * {
   box-sizing: border-box;
 }
@@ -775,6 +779,8 @@ tr:hover .rating-pill.empty .star-btn,
   cursor: pointer;
   padding: 0;
   background: transparent;
+  color: inherit;
+  font: inherit;
 }
 
 .suggestion-delete-btn {
@@ -802,10 +808,6 @@ tr:hover .rating-pill.empty .star-btn,
   justify-content: center;
   z-index: 1100;
   padding: 16px;
-}
-
-.modal-backdrop[hidden] {
-  display: none;
 }
 
 .modal-card {

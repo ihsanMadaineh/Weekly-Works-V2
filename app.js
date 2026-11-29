@@ -1,5 +1,7 @@
 const STORAGE_KEY = "weekly_works_data_v1";
 const THEME_KEY = "weekly_works_theme";
+const CODE_FENCE = String.fromCharCode(96).repeat(3);
+const INLINE_CODE_RE = new RegExp(String.fromCharCode(96) + "([^" + String.fromCharCode(96) + "]+)" + String.fromCharCode(96), "g");
 
 const STATUSES = ["Done", "In progress", "patchy", "Not started", "Cancelled"];
 const EMOJIS = ["🔍", "🏗️", "🔧", "📢", "📝", "🚀", "💡", "✅", "📚", "⚡", "🎯", "💻"];
@@ -141,8 +143,125 @@ function toISODate(dt) {
   const y = dt.getFullYear();
   const m = String(dt.getMonth() + 1).padStart(2, "0");
   const d = String(dt.getDate()).padStart(2, "0");
-  return `${y}-${m}-${d}`; }  function formatDisplayDate(isoStr) { if (!isoStr) return "Pick date"; const dt = parseISODate(isoStr); return dt.toLocaleDateString("en-US", { month: "short", day: "numeric" }); }  function loadState() { try { const raw = localStorage.getItem(STORAGE_KEY); if (!raw) return structuredClone(DEFAULT_DATA); const parsed = JSON.parse(raw); if (!parsed \vert{}\vert{} !Array.isArray(parsed.weeks) \vert{}\vert{} parsed.weeks.length === 0) { return structuredClone(DEFAULT_DATA); } return parsed; } catch { return structuredClone(DEFAULT_DATA); } }  let state = loadState(); let selectedSubgoalColor = "amber"; let activeNotesDay = null;  function saveState() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }  function getActiveWeek() { return state.weeks.find((w) => w.id === state.activeWeekId) \vert{}\vert{} state.weeks[0]; }  // Theme const themeToggleBtn = document.getElementById("themeToggleBtn"); const themeIconSun = document.getElementById("themeIconSun"); const themeIconMoon = document.getElementById("themeIconMoon");  function applyTheme(theme) { const isDark = theme === "dark"; document.documentElement.setAttribute("data-theme", isDark ? "dark" : "light"); themeIconSun.hidden = !isDark; themeIconMoon.hidden = isDark; localStorage.setItem(THEME_KEY, isDark ? "dark" : "light"); }  applyTheme(localStorage.getItem(THEME_KEY) \vert{}\vert{} "light");  themeToggleBtn.addEventListener("click", () => { const current = document.documentElement.getAttribute("data-theme"); applyTheme(current === "dark" ? "light" : "dark"); });  // DOM Refs const weekBadgeEl = document.getElementById("weekBadge"); const weekTitleInput = document.getElementById("weekTitleInput"); const tabsBarEl = document.getElementById("tabsBar"); const tableBodyEl = document.getElementById("tableBody"); const searchWrap = document.getElementById("searchWrap"); const searchToggleBtn = document.getElementById("searchToggleBtn"); const searchInput = document.getElementById("searchInput"); const statusFilter = document.getElementById("statusFilter"); const exportBtn = document.getElementById("exportBtn"); const importInput = document.getElementById("importInput"); const deleteWeekBtn = document.getElementById("deleteWeekBtn"); const newWeekBtn = document.getElementById("newWeekBtn");  const weekModal = document.getElementById("weekModal"); const newWeekTitleInput = document.getElementById("newWeekTitle"); const newWeekStartDateInput = document.getElementById("newWeekStartDate"); const cancelWeekModalBtn = document.getElementById("cancelWeekModalBtn"); const confirmWeekModalBtn = document.getElementById("confirmWeekModalBtn");  const notesModal = document.getElementById("notesModal"); const notesDateBadge = document.getElementById("notesDateBadge"); const notesEmoji = document.getElementById("notesEmoji"); const notesGoalTitle = document.getElementById("notesGoalTitle"); const notesWriteTab = document.getElementById("notesWriteTab"); const notesPreviewTab = document.getElementById("notesPreviewTab"); const notesTextarea = document.getElementById("notesTextarea"); const notesPreview = document.getElementById("notesPreview"); const closeNotesBtn = document.getElementById("closeNotesBtn");  const emojiPopover = document.getElementById("emojiPopover"); const statusPopover = document.getElementById("statusPopover"); const subgoalPopover = document.getElementById("subgoalPopover");  function closePopovers() { emojiPopover.hidden = true; statusPopover.hidden = true; subgoalPopover.hidden = true; }  function positionPopover(popover, anchorEl) { const rect = anchorEl.getBoundingClientRect(); popover.hidden = false; const popRect = popover.getBoundingClientRect(); let left = rect.left; let top = rect.bottom + 4; if (left + popRect.width > window.innerWidth - 12) { left = window.innerWidth - popRect.width - 12; } if (top + popRect.height > window.innerHeight - 12) { top = rect.top - popRect.height - 4; } popover.style.left = `${Math.max(8, left)}px`;
-  popover.style.top = `${Math.max(8, top)}px`; }  function renderTabs() { tabsBarEl.innerHTML = ""; const activeWeek = getActiveWeek();  state.weeks.forEach((week) => { const btn = document.createElement("button"); btn.type = "button"; btn.className = `week-tab ${week.id === activeWeek.id ? "active" : ""}`;
+  return `${y}-${m}-${d}`;
+}
+
+function formatDisplayDate(isoStr) {
+  if (!isoStr) return "Pick date";
+  const dt = parseISODate(isoStr);
+  return dt.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+}
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return structuredClone(DEFAULT_DATA);
+    const parsed = JSON.parse(raw);
+    if (!parsed || !Array.isArray(parsed.weeks) || parsed.weeks.length === 0) {
+      return structuredClone(DEFAULT_DATA);
+    }
+    return parsed;
+  } catch {
+    return structuredClone(DEFAULT_DATA);
+  }
+}
+
+let state = loadState();
+let selectedSubgoalColor = "amber";
+let activeNotesDay = null;
+
+function saveState() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+}
+
+function getActiveWeek() {
+  return state.weeks.find((w) => w.id === state.activeWeekId) || state.weeks[0];
+}
+
+// Theme
+const themeToggleBtn = document.getElementById("themeToggleBtn");
+const themeIconSun = document.getElementById("themeIconSun");
+const themeIconMoon = document.getElementById("themeIconMoon");
+
+function applyTheme(theme) {
+  const isDark = theme === "dark";
+  document.documentElement.setAttribute("data-theme", isDark ? "dark" : "light");
+  themeIconSun.hidden = !isDark;
+  themeIconMoon.hidden = isDark;
+  localStorage.setItem(THEME_KEY, isDark ? "dark" : "light");
+}
+
+applyTheme(localStorage.getItem(THEME_KEY) || "light");
+
+themeToggleBtn.addEventListener("click", () => {
+  const current = document.documentElement.getAttribute("data-theme");
+  applyTheme(current === "dark" ? "light" : "dark");
+});
+
+// DOM Refs
+const weekBadgeEl = document.getElementById("weekBadge");
+const weekTitleInput = document.getElementById("weekTitleInput");
+const tabsBarEl = document.getElementById("tabsBar");
+const tableBodyEl = document.getElementById("tableBody");
+const searchWrap = document.getElementById("searchWrap");
+const searchToggleBtn = document.getElementById("searchToggleBtn");
+const searchInput = document.getElementById("searchInput");
+const statusFilter = document.getElementById("statusFilter");
+const exportBtn = document.getElementById("exportBtn");
+const importInput = document.getElementById("importInput");
+const deleteWeekBtn = document.getElementById("deleteWeekBtn");
+const newWeekBtn = document.getElementById("newWeekBtn");
+
+const weekModal = document.getElementById("weekModal");
+const newWeekTitleInput = document.getElementById("newWeekTitle");
+const newWeekStartDateInput = document.getElementById("newWeekStartDate");
+const cancelWeekModalBtn = document.getElementById("cancelWeekModalBtn");
+const confirmWeekModalBtn = document.getElementById("confirmWeekModalBtn");
+
+const notesModal = document.getElementById("notesModal");
+const notesDateBadge = document.getElementById("notesDateBadge");
+const notesEmoji = document.getElementById("notesEmoji");
+const notesGoalTitle = document.getElementById("notesGoalTitle");
+const notesWriteTab = document.getElementById("notesWriteTab");
+const notesPreviewTab = document.getElementById("notesPreviewTab");
+const notesTextarea = document.getElementById("notesTextarea");
+const notesPreview = document.getElementById("notesPreview");
+const closeNotesBtn = document.getElementById("closeNotesBtn");
+
+const emojiPopover = document.getElementById("emojiPopover");
+const statusPopover = document.getElementById("statusPopover");
+const subgoalPopover = document.getElementById("subgoalPopover");
+
+function closePopovers() {
+  emojiPopover.hidden = true;
+  statusPopover.hidden = true;
+  subgoalPopover.hidden = true;
+}
+
+function positionPopover(popover, anchorEl) {
+  const rect = anchorEl.getBoundingClientRect();
+  popover.hidden = false;
+  const popRect = popover.getBoundingClientRect();
+  let left = rect.left;
+  let top = rect.bottom + 4;
+  if (left + popRect.width > window.innerWidth - 12) {
+    left = window.innerWidth - popRect.width - 12;
+  }
+  if (top + popRect.height > window.innerHeight - 12) {
+    top = rect.top - popRect.height - 4;
+  }
+  popover.style.left = `${Math.max(8, left)}px`;
+  popover.style.top = `${Math.max(8, top)}px`;
+}
+
+function renderTabs() {
+  tabsBarEl.innerHTML = "";
+  const activeWeek = getActiveWeek();
+
+  state.weeks.forEach((week) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = `week-tab ${week.id === activeWeek.id ? "active" : ""}`;
     btn.innerHTML = `
       <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2">
         <rect x="3" y="4" width="18" height="16" rx="2"></rect>
@@ -303,7 +422,8 @@ function renderTable() {
     day.subgoals.forEach((tag, idx) => {
       const color = state.tagCatalog[tag] || TAG_COLORS[tag.length % TAG_COLORS.length];
       const chip = document.createElement("span");
-      chip.className = `subgoal-chip tag-${color}`; chip.innerHTML = `<span>${escapeHtml(tag)}</span><button type="button" class="subgoal-remove" title="Remove">&times;</button>`;
+      chip.className = `subgoal-chip tag-${color}`;
+      chip.innerHTML = `<span>${escapeHtml(tag)}</span><button type="button" class="subgoal-remove" title="Remove">&times;</button>`;
       chip.querySelector(".subgoal-remove").addEventListener("click", (e) => {
         e.stopPropagation();
         day.subgoals.splice(idx, 1);
@@ -318,7 +438,12 @@ function renderTable() {
     const tdRating = document.createElement("td");
     const ratingTier = day.rating >= 4 ? "high" : day.rating >= 1 ? "mid" : "empty";
     const ratingPill = document.createElement("div");
-    ratingPill.className = `rating-pill ${ratingTier}`;  for (let s = 1; s <= 5; s++) { const starBtn = document.createElement("button"); starBtn.type = "button"; starBtn.className = `star-btn ${s <= day.rating ? "filled" : ""}`;
+    ratingPill.className = `rating-pill ${ratingTier}`;
+
+    for (let s = 1; s <= 5; s++) {
+      const starBtn = document.createElement("button");
+      starBtn.type = "button";
+      starBtn.className = `star-btn ${s <= day.rating ? "filled" : ""}`;
       starBtn.textContent = "★";
       starBtn.title = `${s} star${s > 1 ? "s" : ""}`;
       starBtn.addEventListener("click", () => {
@@ -392,7 +517,7 @@ function openSubgoalPopover(anchor, day) {
   TAG_COLORS.forEach((c) => {
     const dot = document.createElement("button");
     dot.type = "button";
-    dot.className = `color-dot-btn tag-${c}${selectedSubgoalColor === c ? "selected" : ""}`;
+    dot.className = `color-dot-btn tag-${c} ${selectedSubgoalColor === c ? "selected" : ""}`;
     dot.title = c;
     dot.addEventListener("click", () => {
       selectedSubgoalColor = c;
@@ -426,7 +551,83 @@ function openSubgoalPopover(anchor, day) {
     Object.entries(state.tagCatalog).forEach(([tag, color]) => {
       if (day.subgoals.includes(tag)) return;
       const item = document.createElement("div");
-      item.className = `suggestion-item subgoal-chip tag-${color}`;  const btn = document.createElement("button"); btn.type = "button"; btn.className = "suggestion-btn"; btn.textContent = tag; btn.addEventListener("click", () => addTag(tag, color));  const delBtn = document.createElement("button"); delBtn.type = "button"; delBtn.className = "suggestion-delete-btn"; delBtn.title = "Delete saved subgoal"; delBtn.innerHTML = "&times;"; delBtn.addEventListener("click", (e) => { e.stopPropagation(); delete state.tagCatalog[tag]; saveState(); renderSuggestions(); });  item.append(btn, delBtn); suggestionsEl.appendChild(item); }); };  addBtn.addEventListener("click", () => addTag(input.value)); input.addEventListener("keydown", (e) => { if (e.key === "Enter") addTag(input.value); if (e.key === "Escape") closePopovers(); });  renderSuggestions(); positionPopover(subgoalPopover, anchor); input.focus(); }  // Notes Modal + Simple Markdown Renderer function setNotesMode(mode) { const isPreview = mode === "preview"; notesWriteTab.classList.toggle("active", !isPreview); notesPreviewTab.classList.toggle("active", isPreview); notesTextarea.hidden = isPreview; notesPreview.hidden = !isPreview; if (isPreview) { notesPreview.innerHTML = renderMarkdown(notesTextarea.value \vert{}\vert{} "*No description yet.*"); } }  function openNotesModal(day) { closePopovers(); activeNotesDay = day; notesDateBadge.textContent = `${formatDisplayDate(day.date)} (${day.date})`; notesEmoji.textContent = day.emoji \vert{}\vert{} "📝"; notesGoalTitle.value = day.goal \vert{}\vert{} ""; notesTextarea.value = day.notes \vert{}\vert{} ""; setNotesMode("write"); notesModal.hidden = false; notesTextarea.focus(); }  function closeNotesModal() { notesModal.hidden = true; activeNotesDay = null; renderTable(); }  function renderMarkdown(md) { const escaped = escapeHtml(md); const lines = escaped.split(/\r?\n/); let html = ""; let inList = false; let listType = ""; let inCode = false;  const closeList = () => { if (inList) { html += `</${listType}>`;
+      item.className = `suggestion-item subgoal-chip tag-${color}`;
+
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "suggestion-btn";
+      btn.textContent = tag;
+      btn.addEventListener("click", () => addTag(tag, color));
+
+      const delBtn = document.createElement("button");
+      delBtn.type = "button";
+      delBtn.className = "suggestion-delete-btn";
+      delBtn.title = "Delete saved subgoal";
+      delBtn.innerHTML = "&times;";
+      delBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        delete state.tagCatalog[tag];
+        saveState();
+        renderSuggestions();
+      });
+
+      item.append(btn, delBtn);
+      suggestionsEl.appendChild(item);
+    });
+  };
+
+  addBtn.addEventListener("click", () => addTag(input.value));
+  input.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") addTag(input.value);
+    if (e.key === "Escape") closePopovers();
+  });
+
+  renderSuggestions();
+  positionPopover(subgoalPopover, anchor);
+  input.focus();
+}
+
+// Notes Modal + Simple Markdown Renderer
+function setNotesMode(mode) {
+  const isPreview = mode === "preview";
+  notesWriteTab.classList.toggle("active", !isPreview);
+  notesPreviewTab.classList.toggle("active", isPreview);
+  notesTextarea.hidden = isPreview;
+  notesPreview.hidden = !isPreview;
+  if (isPreview) {
+    notesPreview.innerHTML = renderMarkdown(notesTextarea.value || "*No description yet.*");
+  }
+}
+
+function openNotesModal(day) {
+  closePopovers();
+  activeNotesDay = day;
+  notesDateBadge.textContent = `${formatDisplayDate(day.date)} (${day.date})`;
+  notesEmoji.textContent = day.emoji || "📝";
+  notesGoalTitle.value = day.goal || "";
+  notesTextarea.value = day.notes || "";
+  setNotesMode("write");
+  notesModal.hidden = false;
+  notesTextarea.focus();
+}
+
+function closeNotesModal() {
+  notesModal.hidden = true;
+  activeNotesDay = null;
+  renderTable();
+}
+
+function renderMarkdown(md) {
+  const escaped = escapeHtml(md);
+  const lines = escaped.split(/\r?\n/);
+  let html = "";
+  let inList = false;
+  let listType = "";
+  let inCode = false;
+
+  const closeList = () => {
+    if (inList) {
+      html += `</${listType}>`;
       inList = false;
       listType = "";
     }
@@ -434,13 +635,13 @@ function openSubgoalPopover(anchor, day) {
 
   const inlineFormat = (str) =>
     str
-      .replace(/`([^`]+)`/g, "<code>$1</code>")
+      .replace(INLINE_CODE_RE, "<code>$1</code>")
       .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
       .replace(/\*([^*]+)\*/g, "<em>$1</em>")
       .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
 
   for (const line of lines) {
-    if (line.trim().startsWith("```")) {
+    if (line.trim().startsWith(CODE_FENCE)) {
       closeList();
       if (!inCode) {
         html += "<pre><code>";
