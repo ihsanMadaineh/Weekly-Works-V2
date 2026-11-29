@@ -1,6 +1,6 @@
 const STORAGE_KEY = "weekly_works_data_v1";
 
-const STATUSES = ["Done", "patchy", "Not started", "Cancelled"];
+const STATUSES = ["Done", "In progress", "patchy", "Not started", "Cancelled"];
 const EMOJIS = ["🔍", "🏗️", "🔧", "📢", "📝", "🚀", "💡", "✅", "📚", "⚡", "🎯", "💻"];
 const TAG_COLORS = ["amber", "blue", "purple", "pink", "coral", "brown", "green"];
 
@@ -178,7 +178,6 @@ const exportBtn = document.getElementById("exportBtn");
 const importInput = document.getElementById("importInput");
 const deleteWeekBtn = document.getElementById("deleteWeekBtn");
 const newWeekBtn = document.getElementById("newWeekBtn");
-const addDayBtn = document.getElementById("addDayBtn");
 
 const weekModal = document.getElementById("weekModal");
 const newWeekTitleInput = document.getElementById("newWeekTitle");
@@ -537,6 +536,45 @@ function createNewWeek() {
   render();
 }
 
+function normalizeImportedData(parsed) {
+  const rawWeeks = Array.isArray(parsed) ? parsed : parsed?.weeks;
+  if (!Array.isArray(rawWeeks) || rawWeeks.length === 0) return null;
+
+  const weeks = rawWeeks.map((w, idx) => ({
+    id: w.id || `week-${Date.now()}-${idx}`,
+    tabName: w.tabName || `week${idx + 1}`,
+    number: typeof w.number === "number" ? w.number : idx + 1,
+    title: w.title || `w${idx + 1}: Weekly Goals`,
+    days: Array.isArray(w.days)
+      ? w.days.map((d, dIdx) => ({
+          id: d.id || `day-${Date.now()}-${idx}-${dIdx}`,
+          date: d.date || toISODate(new Date()),
+          emoji: d.emoji || "📝",
+          goal: d.goal || "",
+          status: STATUSES.includes(d.status) ? d.status : "Not started",
+          subgoals: Array.isArray(d.subgoals) ? d.subgoals : [],
+          rating: typeof d.rating === "number" ? d.rating : 0
+        }))
+      : []
+  }));
+
+  const mergedCatalog = {
+    ...state.tagCatalog,
+    ...(parsed && typeof parsed.tagCatalog === "object" ? parsed.tagCatalog : {})
+  };
+
+  const activeWeekId =
+    parsed?.activeWeekId && weeks.some((w) => w.id === parsed.activeWeekId)
+      ? parsed.activeWeekId
+      : weeks[0].id;
+
+  return {
+    activeWeekId,
+    tagCatalog: mergedCatalog,
+    weeks
+  };
+}
+
 function escapeHtml(str) {
   return String(str)
     .replace(/&/g, "&amp;")
@@ -576,27 +614,6 @@ cancelWeekModalBtn.addEventListener("click", () => {
 });
 confirmWeekModalBtn.addEventListener("click", createNewWeek);
 
-addDayBtn.addEventListener("click", () => {
-  const week = getActiveWeek();
-  let nextDate = toISODate(new Date());
-  if (week.days.length > 0) {
-    const dt = parseISODate(week.days[week.days.length - 1].date);
-    dt.setDate(dt.getDate() + 1);
-    nextDate = toISODate(dt);
-  }
-  week.days.push({
-    id: `day-${Date.now()}`,
-    date: nextDate,
-    emoji: "📝",
-    goal: "",
-    status: "Not started",
-    subgoals: [],
-    rating: 0
-  });
-  saveState();
-  renderTable();
-});
-
 deleteWeekBtn.addEventListener("click", () => {
   if (state.weeks.length <= 1) {
     alert("You must keep at least one week.");
@@ -615,11 +632,18 @@ deleteWeekBtn.addEventListener("click", () => {
 });
 
 exportBtn.addEventListener("click", () => {
-  const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+  const payload = {
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    activeWeekId: state.activeWeekId,
+    tagCatalog: state.tagCatalog,
+    weeks: state.weeks
+  };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = `weekly-works-backup-${toISODate(new Date())}.json`;
+  a.download = `weekly-works-all-weeks-${toISODate(new Date())}.json`;
   a.click();
   URL.revokeObjectURL(url);
 });
@@ -631,11 +655,12 @@ importInput.addEventListener("change", (e) => {
   reader.onload = () => {
     try {
       const parsed = JSON.parse(String(reader.result));
-      if (!parsed || !Array.isArray(parsed.weeks) || parsed.weeks.length === 0) {
+      const normalized = normalizeImportedData(parsed);
+      if (!normalized) {
         alert("Invalid backup file.");
         return;
       }
-      state = parsed;
+      state = normalized;
       saveState();
       render();
     } catch {

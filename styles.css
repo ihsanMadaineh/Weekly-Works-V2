@@ -14,6 +14,10 @@
   --status-done-dot: #2b8a3e;
   --status-done-text: #1e4620;
 
+  --status-inprogress-bg: #d3e5ef;
+  --status-inprogress-dot: #2383e2;
+  --status-inprogress-text: #183347;
+
   --status-patchy-bg: #fdecc8;
   --status-patchy-dot: #d9730d;
   --status-patchy-text: #5c3c00;
@@ -304,7 +308,7 @@ body {
 
 .col-date { width: 96px; }
 .col-goal { width: 32%; }
-.col-status { width: 130px; }
+.col-status { width: 135px; }
 .col-subgoals { width: 34%; }
 .col-rating { width: 150px; }
 
@@ -418,6 +422,12 @@ body {
   color: var(--status-done-text);
 }
 .status-Done .status-dot { background: var(--status-done-dot); }
+
+.status-Inprogress {
+  background: var(--status-inprogress-bg);
+  color: var(--status-inprogress-text);
+}
+.status-Inprogress .status-dot { background: var(--status-inprogress-dot); }
 
 .status-patchy {
   background: var(--status-patchy-bg);
@@ -535,28 +545,6 @@ tr:hover .rating-pill.empty .star-btn,
 
 .star-btn:hover {
   transform: scale(1.18);
-}
-
-/* New page button */
-.new-row-btn {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  padding: 9px 12px;
-  border: none;
-  border-bottom: 1px solid var(--border);
-  background: transparent;
-  color: var(--text-light);
-  font-family: inherit;
-  font-size: 13.5px;
-  cursor: pointer;
-  text-align: left;
-}
-
-.new-row-btn:hover {
-  background: var(--surface-hover);
-  color: var(--text-muted);
 }
 
 /* Popovers */
