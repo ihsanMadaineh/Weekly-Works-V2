@@ -182,7 +182,7 @@
     </div>
   </div>
 
-  <!-- Day Notes Modal (Markdown) -->
+  <!-- Day Notes Modal (Simple Bold + Checklist) -->
   <div class="modal-backdrop" id="notesModal" hidden>
     <div class="notes-card" role="dialog" aria-modal="true" aria-labelledby="notesGoalTitle">
       <div class="notes-header">
@@ -202,20 +202,24 @@
       />
 
       <div class="notes-mode-bar">
-        <div class="notes-tabs">
-          <button type="button" class="notes-tab active" id="notesWriteTab">Write</button>
-          <button type="button" class="notes-tab" id="notesPreviewTab">Preview</button>
+        <div class="notes-tools">
+          <button type="button" class="notes-tool-btn" id="notesBoldBtn" title="Bold selected text">
+            <strong>B</strong> Bold
+          </button>
+          <button type="button" class="notes-tool-btn" id="notesAddCheckBtn" title="Add checklist item">
+            ☑ Checklist
+          </button>
         </div>
-        <span class="notes-hint">Markdown: # Heading, **bold**, *italic*, - list, - [ ] task, code</span>
       </div>
 
-      <textarea
-        id="notesTextarea"
-        class="notes-textarea"
-        placeholder="Write detailed notes for this day in Markdown..."
-      ></textarea>
+      <div
+        id="notesEditor"
+        class="notes-editor"
+        contenteditable="true"
+        data-placeholder="Write a simple description..."
+      ></div>
 
-      <div id="notesPreview" class="notes-preview markdown-body" hidden></div>
+      <div class="notes-checklist" id="notesChecklist"></div>
     </div>
   </div>
 

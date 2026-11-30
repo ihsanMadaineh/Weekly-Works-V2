@@ -1,7 +1,5 @@
 const STORAGE_KEY = "weekly_works_data_v1";
 const THEME_KEY = "weekly_works_theme";
-const CODE_FENCE = String.fromCharCode(96).repeat(3);
-const INLINE_CODE_RE = new RegExp(String.fromCharCode(96) + "([^" + String.fromCharCode(96) + "]+)" + String.fromCharCode(96), "g");
 
 const STATUSES = ["Done", "In progress", "patchy", "Not started", "Cancelled"];
 const EMOJIS = ["🔍", "🏗️", "🔧", "📢", "📝", "🚀", "💡", "✅", "📚", "⚡", "🎯", "💻"];
@@ -28,6 +26,7 @@ const DEFAULT_DATA = {
         emoji: idx === 0 ? "🎯" : "📝",
         goal: idx === 0 ? "Define weekly workflow" : "",
         notes: "",
+        checklist: [],
         status: idx === 0 ? "Done" : "Not started",
         subgoals: idx === 0 ? ["Work 5 hours"] : [],
         rating: idx === 0 ? 4 : 0
@@ -45,6 +44,7 @@ const DEFAULT_DATA = {
           emoji: "🔍",
           goal: "Organizing the week",
           notes: "",
+          checklist: [],
           status: "Done",
           subgoals: ["Work 5 hours", "run for 3 km"],
           rating: 5
@@ -55,6 +55,7 @@ const DEFAULT_DATA = {
           emoji: "🔍",
           goal: "Standardizing projects logic by (Tauri + CEF)",
           notes: "",
+          checklist: [],
           status: "patchy",
           subgoals: ["wake up at Fajer", "Work 5 hours", "run for 3 km"],
           rating: 3
@@ -65,6 +66,7 @@ const DEFAULT_DATA = {
           emoji: "🏗️",
           goal: "Build Multi Platform Template (for ufug apps)",
           notes: "",
+          checklist: [],
           status: "Done",
           subgoals: ["wake up at Fajer", "Work 5 hours"],
           rating: 4
@@ -75,6 +77,7 @@ const DEFAULT_DATA = {
           emoji: "🔧",
           goal: "Work empowerment",
           notes: "",
+          checklist: [],
           status: "Done",
           subgoals: ["wake up at Fajer", "Work 5 hours", "run for 10 km"],
           rating: 4
@@ -85,6 +88,7 @@ const DEFAULT_DATA = {
           emoji: "🔧",
           goal: "Devlopment in DarQuran website",
           notes: "",
+          checklist: [],
           status: "Cancelled",
           subgoals: ["Work 5 hours", "300 PushUp", "Planing DarQuran"],
           rating: 3
@@ -95,6 +99,7 @@ const DEFAULT_DATA = {
           emoji: "🏗️",
           goal: "Rebuild Global-Muazzin by the new standards",
           notes: "",
+          checklist: [],
           status: "Not started",
           subgoals: ["wake up at Fajer", "Work 5 hours"],
           rating: 0
@@ -105,6 +110,7 @@ const DEFAULT_DATA = {
           emoji: "📢",
           goal: "Publish Global-Muazzin",
           notes: "",
+          checklist: [],
           status: "Not started",
           subgoals: [],
           rating: 0
@@ -126,6 +132,7 @@ function createSevenDays(startDateStr) {
       emoji: "📝",
       goal: "",
       notes: "",
+      checklist: [],
       status: "Not started",
       subgoals: [],
       rating: 0
@@ -222,10 +229,10 @@ const notesModal = document.getElementById("notesModal");
 const notesDateBadge = document.getElementById("notesDateBadge");
 const notesEmoji = document.getElementById("notesEmoji");
 const notesGoalTitle = document.getElementById("notesGoalTitle");
-const notesWriteTab = document.getElementById("notesWriteTab");
-const notesPreviewTab = document.getElementById("notesPreviewTab");
-const notesTextarea = document.getElementById("notesTextarea");
-const notesPreview = document.getElementById("notesPreview");
+const notesBoldBtn = document.getElementById("notesBoldBtn");
+const notesAddCheckBtn = document.getElementById("notesAddCheckBtn");
+const notesEditor = document.getElementById("notesEditor");
+const notesChecklist = document.getElementById("notesChecklist");
 const closeNotesBtn = document.getElementById("closeNotesBtn");
 
 const emojiPopover = document.getElementById("emojiPopover");
@@ -285,6 +292,12 @@ function renderTabs() {
   addTabBtn.textContent = "+";
   addTabBtn.addEventListener("click", openNewWeekModal);
   tabsBarEl.appendChild(addTabBtn);
+}
+
+function dayHasDetails(day) {
+  const hasNotes = Boolean(day.notes && day.notes.replace(/<[^>]*>/g, "").trim());
+  const hasChecklist = Array.isArray(day.checklist) && day.checklist.length > 0;
+  return hasNotes || hasChecklist;
 }
 
 function renderTable() {
@@ -379,8 +392,8 @@ function renderTable() {
 
     const notesBtn = document.createElement("button");
     notesBtn.type = "button";
-    notesBtn.className = `notes-open-btn ${day.notes && day.notes.trim() ? "has-notes" : ""}`;
-    notesBtn.title = "Open goal details & Markdown notes";
+    notesBtn.className = `notes-open-btn ${dayHasDetails(day) ? "has-notes" : ""}`;
+    notesBtn.title = "Open goal details & checklist";
     notesBtn.innerHTML = `
       <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2">
         <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
@@ -587,16 +600,66 @@ function openSubgoalPopover(anchor, day) {
   input.focus();
 }
 
-// Notes Modal + Simple Markdown Renderer
-function setNotesMode(mode) {
-  const isPreview = mode === "preview";
-  notesWriteTab.classList.toggle("active", !isPreview);
-  notesPreviewTab.classList.toggle("active", isPreview);
-  notesTextarea.hidden = isPreview;
-  notesPreview.hidden = !isPreview;
-  if (isPreview) {
-    notesPreview.innerHTML = renderMarkdown(notesTextarea.value || "*No description yet.*");
-  }
+// Notes Modal (Bold + Simple Checklist)
+function renderNotesChecklist() {
+  if (!activeNotesDay) return;
+  if (!Array.isArray(activeNotesDay.checklist)) activeNotesDay.checklist = [];
+  notesChecklist.innerHTML = "";
+
+  activeNotesDay.checklist.forEach((item, idx) => {
+    const row = document.createElement("div");
+    row.className = "checklist-row";
+
+    const cb = document.createElement("input");
+    cb.type = "checkbox";
+    cb.className = "checklist-checkbox";
+    cb.checked = Boolean(item.done);
+    cb.addEventListener("change", () => {
+      item.done = cb.checked;
+      saveState();
+      renderNotesChecklist();
+    });
+
+    const input = document.createElement("input");
+    input.type = "text";
+    input.className = `checklist-input ${item.done ? "done" : ""}`;
+    input.value = item.text || "";
+    input.placeholder = "Checklist item...";
+    input.addEventListener("input", () => {
+      item.text = input.value;
+      saveState();
+    });
+    input.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        addChecklistItem();
+      }
+    });
+
+    const del = document.createElement("button");
+    del.type = "button";
+    del.className = "checklist-remove";
+    del.innerHTML = "&times;";
+    del.title = "Remove item";
+    del.addEventListener("click", () => {
+      activeNotesDay.checklist.splice(idx, 1);
+      saveState();
+      renderNotesChecklist();
+    });
+
+    row.append(cb, input, del);
+    notesChecklist.appendChild(row);
+  });
+}
+
+function addChecklistItem() {
+  if (!activeNotesDay) return;
+  if (!Array.isArray(activeNotesDay.checklist)) activeNotesDay.checklist = [];
+  activeNotesDay.checklist.push({ text: "", done: false });
+  saveState();
+  renderNotesChecklist();
+  const inputs = notesChecklist.querySelectorAll(".checklist-input");
+  if (inputs.length > 0) inputs[inputs.length - 1].focus();
 }
 
 function openNotesModal(day) {
@@ -605,118 +668,16 @@ function openNotesModal(day) {
   notesDateBadge.textContent = `${formatDisplayDate(day.date)} (${day.date})`;
   notesEmoji.textContent = day.emoji || "📝";
   notesGoalTitle.value = day.goal || "";
-  notesTextarea.value = day.notes || "";
-  setNotesMode("write");
+  notesEditor.innerHTML = day.notes || "";
+  renderNotesChecklist();
   notesModal.hidden = false;
-  notesTextarea.focus();
+  notesEditor.focus();
 }
 
 function closeNotesModal() {
   notesModal.hidden = true;
   activeNotesDay = null;
   renderTable();
-}
-
-function renderMarkdown(md) {
-  const escaped = escapeHtml(md);
-  const lines = escaped.split(/\r?\n/);
-  let html = "";
-  let inList = false;
-  let listType = "";
-  let inCode = false;
-
-  const closeList = () => {
-    if (inList) {
-      html += `</${listType}>`;
-      inList = false;
-      listType = "";
-    }
-  };
-
-  const inlineFormat = (str) =>
-    str
-      .replace(INLINE_CODE_RE, "<code>$1</code>")
-      .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
-      .replace(/\*([^*]+)\*/g, "<em>$1</em>")
-      .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
-
-  for (const line of lines) {
-    if (line.trim().startsWith(CODE_FENCE)) {
-      closeList();
-      if (!inCode) {
-        html += "<pre><code>";
-        inCode = true;
-      } else {
-        html += "</code></pre>";
-        inCode = false;
-      }
-      continue;
-    }
-
-    if (inCode) {
-      html += `${line}\n`;
-      continue;
-    }
-
-    if (/^---+$/.test(line.trim())) {
-      closeList();
-      html += "<hr />";
-      continue;
-    }
-
-    const hMatch = line.match(/^(#{1,3})\s+(.*)$/);
-    if (hMatch) {
-      closeList();
-      const level = hMatch[1].length;
-      html += `<h${level}>${inlineFormat(hMatch[2])}</h${level}>`;
-      continue;
-    }
-
-    const bqMatch = line.match(/^&gt;\s?(.*)$/);
-    if (bqMatch) {
-      closeList();
-      html += `<blockquote>${inlineFormat(bqMatch[1])}</blockquote>`;
-      continue;
-    }
-
-    const ulMatch = line.match(/^[-*]\s+(.*)$/);
-    if (ulMatch) {
-      if (!inList || listType !== "ul") {
-        closeList();
-        html += "<ul>";
-        inList = true;
-        listType = "ul";
-      }
-      const itemText = ulMatch[1]
-        .replace(/^\[x\]\s+/i, "☑️ ")
-        .replace(/^\[\s\]\s+/, "⬜ ");
-      html += `<li>${inlineFormat(itemText)}</li>`;
-      continue;
-    }
-
-    const olMatch = line.match(/^\d+\.\s+(.*)$/);
-    if (olMatch) {
-      if (!inList || listType !== "ol") {
-        closeList();
-        html += "<ol>";
-        inList = true;
-        listType = "ol";
-      }
-      html += `<li>${inlineFormat(olMatch[1])}</li>`;
-      continue;
-    }
-
-    closeList();
-    if (line.trim() === "") {
-      html += "<br />";
-    } else {
-      html += `<p>${inlineFormat(line)}</p>`;
-    }
-  }
-
-  closeList();
-  if (inCode) html += "</code></pre>";
-  return html;
 }
 
 function openNewWeekModal() {
@@ -773,6 +734,7 @@ function normalizeImportedData(parsed) {
           emoji: d.emoji || "📝",
           goal: d.goal || "",
           notes: typeof d.notes === "string" ? d.notes : "",
+          checklist: Array.isArray(d.checklist) ? d.checklist : [],
           status: STATUSES.includes(d.status) ? d.status : "Not started",
           subgoals: Array.isArray(d.subgoals) ? d.subgoals : [],
           rating: typeof d.rating === "number" ? d.rating : 0
@@ -842,14 +804,23 @@ notesGoalTitle.addEventListener("input", () => {
   saveState();
 });
 
-notesTextarea.addEventListener("input", () => {
+notesEditor.addEventListener("input", () => {
   if (!activeNotesDay) return;
-  activeNotesDay.notes = notesTextarea.value;
+  activeNotesDay.notes = notesEditor.innerHTML;
   saveState();
 });
 
-notesWriteTab.addEventListener("click", () => setNotesMode("write"));
-notesPreviewTab.addEventListener("click", () => setNotesMode("preview"));
+notesBoldBtn.addEventListener("mousedown", (e) => {
+  e.preventDefault();
+  notesEditor.focus();
+  document.execCommand("bold", false, null);
+  if (activeNotesDay) {
+    activeNotesDay.notes = notesEditor.innerHTML;
+    saveState();
+  }
+});
+
+notesAddCheckBtn.addEventListener("click", addChecklistItem);
 closeNotesBtn.addEventListener("click", closeNotesModal);
 
 notesModal.addEventListener("click", (e) => {
