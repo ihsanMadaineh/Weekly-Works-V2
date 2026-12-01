@@ -1,6 +1,5 @@
 const STORAGE_KEY = "weekly_works_data_v1";
 const THEME_KEY = "weekly_works_theme";
-const API_STATE_URL = "/api/state";
 
 const STATUSES = ["Done", "In progress", "patchy", "Not started", "Cancelled"];
 const EMOJIS = ["🔍", "🏗️", "🔧", "📢", "📝", "🚀", "💡", "✅", "📚", "⚡", "🎯", "💻"];
@@ -177,55 +176,9 @@ function loadState() {
 let state = loadState();
 let selectedSubgoalColor = "amber";
 let activeNotesDay = null;
-let syncTimer = null;
 
-async function syncStateToServer() {
-  try {
-    await fetch(API_STATE_URL, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(state),
-      keepalive: true
-    });
-  } catch {
-    // Local cache remains in localStorage if offline
-  }
-}
-
-function scheduleServerSync() {
-  if (syncTimer) clearTimeout(syncTimer);
-  syncTimer = setTimeout(() => {
-    syncTimer = null;
-    syncStateToServer();
-  }, 300);
-}
-
-function saveState(immediate = false) {
+function saveState() {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-  if (immediate) {
-    if (syncTimer) {
-      clearTimeout(syncTimer);
-      syncTimer = null;
-    }
-    syncStateToServer();
-  } else {
-    scheduleServerSync();
-  }
-}
-
-async function hydrateFromServer() {
-  try {
-    const res = await fetch(API_STATE_URL, { cache: "no-store" });
-    if (!res.ok) return;
-    const remote = await res.json();
-    if (remote && Array.isArray(remote.weeks) && remote.weeks.length > 0) {
-      state = remote;
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-      render();
-    }
-  } catch {
-    // Fallback to localStorage state
-  }
 }
 
 function getActiveWeek() {
@@ -760,7 +713,7 @@ function createNewWeek() {
     days: createSevenDays(startDate)
   });
   state.activeWeekId = id;
-  saveState(true);
+  saveState();
   weekModal.hidden = true;
   render();
 }
@@ -887,7 +840,7 @@ deleteWeekBtn.addEventListener("click", () => {
     w.tabName = `week${idx + 1}`;
   });
   state.activeWeekId = state.weeks[state.weeks.length - 1].id;
-  saveState(true);
+  saveState();
   render();
 });
 
@@ -921,7 +874,7 @@ importInput.addEventListener("change", (e) => {
         return;
       }
       state = normalized;
-      saveState(true);
+      saveState();
       render();
     } catch {
       alert("Could not parse JSON file.");
@@ -955,4 +908,3 @@ weekModal.addEventListener("click", (e) => {
 });
 
 render();
-hydrateFromServer();
